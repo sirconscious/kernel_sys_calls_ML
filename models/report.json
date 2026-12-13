@@ -1,0 +1,47 @@
+{
+  "config": {
+    "adfa": "ADFA-LD.zip",
+    "fedora_normal": [],
+    "window": 64,
+    "stride": 16,
+    "ngram": 3,
+    "min_df": 3,
+    "C": 10.0,
+    "target_fpr": 0.01,
+    "alert_k": 2,
+    "alert_m": 4,
+    "test_runs": "8,9,10",
+    "leave_one_attack_out": true,
+    "seed": 0
+  },
+  "features": 15425,
+  "threshold": 3.330801372485831,
+  "test": {
+    "test_traces": {
+      "normal": 1261,
+      "attack": 241
+    },
+    "window_roc_auc": 0.9598,
+    "window_detection_rate": 0.4926,
+    "window_false_alarm_rate": 0.0151,
+    "trace_detection_rate": 0.556,
+    "trace_false_alarm_rate": 0.0198,
+    "trace_detection_by_attack_type": {
+      "Adduser": 0.4,
+      "Hydra_FTP": 0.723,
+      "Hydra_SSH": 0.644,
+      "Java_Meterpreter": 0.6,
+      "Meterpreter": 0.45,
+      "Web_Shell": 0.375
+    }
+  },
+  "unseen_attack_type_detection": {
+    "Adduser": 0.484,
+    "Hydra_FTP": 0.377,
+    "Hydra_SSH": 0.307,
+    "Java_Meterpreter": 0.427,
+    "Meterpreter": 0.507,
+    "Web_Shell": 0.364
+  },
+  "seconds": 80.3
+}
