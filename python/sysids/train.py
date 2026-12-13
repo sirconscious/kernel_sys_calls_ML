@@ -23,8 +23,9 @@ from sklearn.metrics import roc_auc_score
 
 from .data import Trace, load_adfa, load_recorded
 from .detector import AlertRule, stream_alerts
-from .export import export_model
+from .export import export_model, save_joblib
 from .features import NgramTfidf, Vocab, windows
+from .model import Trained
 
 
 def split_traces(traces: list[Trace], test_runs: set[int], normal_test_frac: float,
@@ -65,17 +66,6 @@ def _make_clf(c: float) -> LogisticRegression:
     else:
         kw["C"] = c
     return LogisticRegression(**kw)
-
-
-class Trained:
-    def __init__(self, vocab, feats, clf, size, stride):
-        self.vocab, self.feats, self.clf = vocab, feats, clf
-        self.size, self.stride = size, stride
-
-    def score_docs(self, docs):
-        if not docs:
-            return np.zeros(0)
-        return self.clf.decision_function(self.feats.transform(docs))
 
 
 def train(fit: list[Trace], vocab: Vocab, size: int, stride: int, n_max: int,
@@ -130,6 +120,8 @@ def main(argv=None) -> int:
                     help="folder of normal traces recorded with `sysids record` (repeatable)")
     ap.add_argument("--out", default="models/model.json")
     ap.add_argument("--report", help="write the evaluation report as JSON here")
+    ap.add_argument("--joblib", help="also save the trained model with joblib here "
+                    "(convert later with `python -m sysids.export MODEL.joblib --out model.json`)")
     ap.add_argument("--window", type=int, default=64)
     ap.add_argument("--stride", type=int, default=16)
     ap.add_argument("--ngram", type=int, default=3)
@@ -176,6 +168,9 @@ def main(argv=None) -> int:
     test_windows = [model.vocab.encode(t.tokens) for t in test[:: max(1, len(test) // 12)]]
     export_model(a.out, model, rule, test_windows)
     report["seconds"] = round(time.time() - t0, 1)
+    if a.joblib:
+        save_joblib(a.joblib, model, rule, test_windows, report)
+        print(f"saved {a.joblib}", file=sys.stderr)
     out = json.dumps(report, indent=2)
     print(out)
     if a.report:

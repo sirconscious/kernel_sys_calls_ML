@@ -56,3 +56,26 @@ def test_alert_rule():
     assert not stream_alerts([1, -1, -1, 1], r, partial=False)
     assert stream_alerts([1, -1, 1], r, partial=False)
     assert stream_alerts([1], r, partial=True)
+
+
+def test_joblib_roundtrip_gives_same_model_json(tmp_path):
+    import json
+
+    from sysids.data import Trace
+    from sysids.export import export_model, load_joblib, main as export_main, save_joblib
+    from sysids.train import train
+
+    normal = ["open", "read", "read", "close", "stat", "mmap"] * 20
+    attack = ["socket_op", "dup", "dup", "exec", "setuid", "clone"] * 20
+    traces = [Trace(normal[i:] + normal[:i], 0, "n", f"n{i}") for i in range(6)]
+    traces += [Trace(attack[i:] + attack[:i], 1, "a", f"a{i}", "x", 1) for i in range(6)]
+    vocab = Vocab([x for t in traces for x in t.tokens])
+    model = train(traces, vocab, size=16, stride=8, n_max=2, min_df=1, c=1.0)
+    rule = AlertRule(threshold=0.0)
+    windows_ = [vocab.encode(traces[0].tokens), vocab.encode(traces[-1].tokens)]
+
+    export_model(tmp_path / "direct.json", model, rule, windows_)
+    save_joblib(tmp_path / "m.joblib", model, rule, windows_, {"note": "test"})
+    assert load_joblib(tmp_path / "m.joblib")["report"] == {"note": "test"}
+    export_main([str(tmp_path / "m.joblib"), "--out", str(tmp_path / "converted.json")])
+    assert json.loads((tmp_path / "direct.json").read_text()) == json.loads((tmp_path / "converted.json").read_text())
