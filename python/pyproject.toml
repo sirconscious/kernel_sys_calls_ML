@@ -1,0 +1,19 @@
+[project]
+name = "sysids"
+version = "0.1.0"
+description = "Train a syscall-sequence intrusion detector on ADFA-LD and export it for the Rust daemon"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+sysids-train = "sysids.train:main"
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["sysids"]
