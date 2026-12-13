@@ -1,4 +1,10 @@
-"""Write the model as JSON for the Rust daemon.
+"""Write the model as JSON for the Rust daemon, and save/convert joblib files.
+
+Convert a model trained elsewhere (for example on Google Colab) with:
+
+    python -m sysids.export model.joblib --out ../models/model.json
+
+Only load joblib files you made yourself: joblib uses pickle, which can run code.
 
 The file holds everything the daemon needs, so it carries no syscall tables or ML code:
 - `x86_64_to_token`: token id for every x86_64 syscall number (0 = unknown)
@@ -8,7 +14,9 @@ The file holds everything the daemon needs, so it carries no syscall tables or M
 """
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 import math
 from collections import Counter
 from pathlib import Path
@@ -18,6 +26,7 @@ from .features import ngrams, windows
 from .tables import number_to_name
 
 FORMAT_VERSION = 1
+JOBLIB_FORMAT = "sysids-joblib-1"
 
 
 def reference_score(window: list[int], features, idf, coef, intercept, n_max) -> float:
@@ -68,3 +77,36 @@ def export_model(path, model, rule, sample_traces: list[list[int]]) -> None:
     }
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(doc, separators=(",", ":")))
+
+
+def save_joblib(path, model, rule, test_windows: list[list[int]], report: dict | None = None) -> None:
+    """Save everything `export_model` needs, so the JSON can be made later on another machine."""
+    import joblib
+
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump({"format": JOBLIB_FORMAT, "model": model, "rule": rule,
+                 "test_windows": test_windows, "report": report}, path, compress=3)
+
+
+def load_joblib(path) -> dict:
+    import joblib
+
+    bundle = joblib.load(path)
+    if not isinstance(bundle, dict) or bundle.get("format") != JOBLIB_FORMAT:
+        raise ValueError(f"{path} is not a sysids joblib model ({JOBLIB_FORMAT})")
+    return bundle
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Convert a joblib model to the daemon's model.json")
+    ap.add_argument("joblib_file")
+    ap.add_argument("--out", default="models/model.json")
+    a = ap.parse_args(argv)
+    b = load_joblib(a.joblib_file)
+    export_model(a.out, b["model"], b["rule"], b["test_windows"])
+    print(f"wrote {a.out}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

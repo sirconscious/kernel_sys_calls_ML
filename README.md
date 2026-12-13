@@ -58,11 +58,37 @@ sudo daemon/target/release/sysids run --model models/model.json --log alerts.jso
 sudo daemon/target/release/sysids record --out traces/normal-$(date +%F) --seconds 7200
 
 # 4. Retrain with ADFA-LD plus your Fedora traces as extra normal data
+#    (or on Google Colab, see below)
 ./scripts/fetch_adfa.sh
 cd python && python -m sysids.train --adfa ../data/ADFA-LD.zip \
     --fedora-normal ../traces/normal-2026-12-13 \
     --out ../models/model.json --report ../models/report.json --leave-one-attack-out
 ```
+
+## Training on Google Colab
+
+Open [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) in Colab
+(File → Open notebook → GitHub, or
+[this link](https://colab.research.google.com/github/sirconscious/kernel_sys_calls_ML/blob/main/notebooks/train_colab.ipynb))
+and run all cells. It installs the package, downloads ADFA-LD, optionally takes
+a zip of your recorded Fedora traces, trains, and downloads three files:
+
+- `model.joblib`: the trained model saved with joblib (`--joblib` option of `sysids.train`)
+- `model.json`: the same model in the format the Rust daemon loads
+- `report.json`: the evaluation
+
+The daemon only reads `model.json`. To turn a joblib file into it on your own
+machine (needs a scikit-learn version close to the one Colab used):
+
+```bash
+cd python && python -m sysids.export ../models/model.joblib --out ../models/model.json
+cd .. && daemon/target/release/sysids selfcheck --model models/model.json
+```
+
+Only load joblib files you made yourself: joblib uses pickle, which can run
+code. `*.joblib` files are git-ignored.
+
+## Replay
 
 `sysids replay --model ... --input events.txt` scores a saved event stream
 (lines of `tid tgid comm nr`, `nr` -1 for thread exit) without root.
